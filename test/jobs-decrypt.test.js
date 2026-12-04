@@ -49,3 +49,10 @@ test("a file's crypt rate below your DECRYPT power is decryptable", () => {
   assert.equal(check.ok, true);
   assert.equal(check.text, "DECRYPT 24/20 &#10003;");
 });
+
+test("a job's file matches the server's file whatever its extension", () => {
+  const { tracker, onPacket } = loadJobs(24);
+  onPacket(fileAnalysis("log_6564.bin", 20, 24));
+  const [file] = tracker.decryptFiles(decryptJob("log_6564.dat"));
+  assert.equal(file.need, 20);
+});

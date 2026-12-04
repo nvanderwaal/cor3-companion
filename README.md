@@ -74,8 +74,9 @@ A small panel you can drag anywhere, minimise or hide. For every job you've take
   (**DECRYPT 18.4/25 ✗**). The power a file needs shows once you've analysed it in the game.
 
 In a server's terminal, the IPs, files and log lines your jobs need get an outline (red to delete, blue to
-download) with the full name on hover, and their tab gets a dot. IPs to add show next to the tabs with a **copy**
-button. Do a step and the tracker ticks it off for you and shows **2/3 done**:
+download) with the full name on hover, and their tab gets a dot. Files to download or decrypt match by name,
+whatever their extension (the job's **log_6564.dat** is the server's **log_6564.bin**). IPs to add show next to
+the tabs with a **copy** button. Do a step and the tracker ticks it off for you and shows **2/3 done**:
 
 - **Delete** ticks once the row is gone from the list. A misclick or a failed delete doesn't count.
 - **Add or upload** ticks once the new row shows up in the list.
