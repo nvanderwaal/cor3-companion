@@ -237,6 +237,9 @@
   const needs = {};
   const DECRYPT_COND = /decrypt/i;
   const extOf = (name) => { const m = /\.([a-z0-9]+)$/i.exec(String(name || "")); return m ? m[1] : ""; };
+  // A file's name without its extension: a job names log_6564.dat while the
+  // server lists the encrypted log_6564.bin, so files match on this.
+  const baseName = (name) => String(name || "").replace(/\.[a-z0-9]+$/i, "");
   const numIn = (o, keys) => { for (const k of keys) if (typeof o?.[k] === "number" && o[k] > 0) return o[k]; return null; };
   const NEED_KEYS = ["cryptRate", "requiredDecryptPower", "decryptPowerRequired", "requiredPower", "encryptionLevel"];
   // Files a job asks you to decrypt: { name, ext, need }.
@@ -251,7 +254,7 @@
       if (!files.length) files.push({ name: d.fileName || "" });
       for (const f of files) {
         const ext = typeKey(d.fileExtension || d.fileType || f.f?.extension || f.f?.fileType || extOf(f.name));
-        const need = numIn(f.f, NEED_KEYS) ?? numIn(d, NEED_KEYS) ?? needs[f.id] ?? needs[f.name] ?? null;
+        const need = numIn(f.f, NEED_KEYS) ?? numIn(d, NEED_KEYS) ?? needs[f.id] ?? needs[f.name] ?? needs[baseName(f.name)] ?? null;
         out.push({ name: f.name, ext, need });
       }
     }
@@ -295,6 +298,7 @@
     for (const k of [d.fileId, d.id, d.file?.id, d.fileName, d.name, d.file?.name]) {
       if (k != null && k !== "") { needs[k] = need; hit = true; }
     }
+    for (const n of [d.fileName, d.name, d.file?.name]) if (typeof n === "string" && n) needs[baseName(n)] = need;
     return hit;
   }
 
@@ -653,13 +657,15 @@
     return null;
   }
 
-  // Text elements in the terminal whose text is exactly `text`.
-  function findText(root, text) {
-    const want = norm(text);
+  // Text elements in the terminal whose text is exactly `text`, or with
+  // `anyExt` the same file name whatever its extension.
+  function findText(root, text, anyExt) {
+    const key = (t) => anyExt ? baseName(norm(t)) : norm(t);
+    const want = key(text);
     const out = [];
     for (const el of root.querySelectorAll("*")) {
       if (el.childElementCount || el.closest('[id^="cor3-"]')) continue;
-      if (norm(el.textContent) === want) out.push(el);
+      if (key(el.textContent) === want) out.push(el);
     }
     return out;
   }
@@ -711,8 +717,10 @@
           if (it.done && tick(key)) changed = true;
           if (!it.text || !TAB_FOR[it.what]) continue;
           const act = actionOf(it.kind);
+          // Download and decrypt jobs may name another extension than the server's file.
+          const anyExt = it.what === "file" && /download|decrypt/i.test(it.kind);
           const hits = tab === it.what
-            ? findText(term.root, it.text).map((el) => rowOf(el, term.root)).filter(Boolean) : [];
+            ? findText(term.root, it.text, anyExt).map((el) => rowOf(el, term.root)).filter(Boolean) : [];
           if (tab === it.what && !state.checks[key]) {
             const prev = seenRows.get(key);
             if (prev && prev.tab === tab) {
