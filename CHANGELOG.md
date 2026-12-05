@@ -10,6 +10,8 @@ and uses it as the release notes. Leave out headings that have nothing under the
 
 ## Unreleased
 
+## 1.5.1 (2026-12-05)
+
 ### Fixed
 
 - **Download and decrypt files are found whatever their extension.** A job that asks for **log_6564.dat** now
