@@ -14,6 +14,8 @@ and uses it as the release notes. Leave out headings that have nothing under the
 
 - **Download and decrypt files are found whatever their extension.** A job that asks for **log_6564.dat** now
   outlines **log_6564.bin** on the server, and the DECRYPT power it needs shows once you've analysed it.
+- **Daily ops marks the Format Revision step again.** In System Log Integrity, the right error buttons are
+  outlined for each log line you ticked.
 
 ## 1.5.0 (2026-12-03)
 
