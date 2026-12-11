@@ -20,7 +20,7 @@
   // The market's current offers by id, for checking each job card.
   const offers = new Map();
   if (!state.auto) state.auto = {};
-  window.__cor3JobTracker = { debug, state, decryptFiles, decryptCheck, reach: (ip) => net.reach(net.servers[ip]) };
+  window.__cor3JobTracker = { debug, state, decryptFiles, decryptCheck, conditionItems: (j) => conditionItems(j), serversDone: (j) => serversDone(j), reach: (ip) => net.reach(net.servers[ip]) };
   // Kept in localStorage, so the panel and the top bar show your jobs as soon
   // as the game opens again; the game's next job list replaces them.
   const save = () => saveSoon(STORE_KEY, state);
@@ -207,13 +207,21 @@
   }
 
   // Same flattening the game uses for the job card: ips, file names, log names, files.
+  // A step that asks you to download a file and then decrypt it (DecryptDownloadedFile)
+  // becomes two steps: the download on the server, then the decrypt in your
+  // downloads, which no longer needs the server (`local`).
+  const DL_DECRYPT = (kind) => /download/i.test(kind) && /decrypt/i.test(kind);
   function conditionItems(job) {
     const out = [];
     for (const item of job.conditions?.items || []) {
       const d = item?.details || {};
       const kind = item.type || item.action || item.kind || item.conditionType || "";
       const done = item.isCompleted ?? item.completed ?? item.isDone ?? item.done ?? (item.status ? /complete|done/i.test(item.status) : undefined);
-      const push = (key, text, what) => out.push({ key, text, kind, what, done: done === true });
+      const push = (key, text, what) => {
+        if (what !== "file" || !DL_DECRYPT(kind)) return out.push({ key, text, kind, what, done: done === true });
+        out.push({ key, text, kind: "Download", what, done: done === true });
+        out.push({ key: `${key}|decrypt`, text, kind: "Decrypt", what, done: done === true, local: true });
+      };
       if (d.ips?.length) d.ips.forEach((ip) => push(ip, ip, "ip"));
       else if (d.fileNames?.length) d.fileNames.forEach((f) => push(f, f, "file"));
       else if (d.logNames?.length) d.logNames.forEach((l) => push(l, l, "log"));
@@ -583,11 +591,12 @@
   function doneCount(job, items) {
     return items.filter((it) => state.checks[`${job.id}|${it.key}`]).length;
   }
-  // Nothing left to do: ready to hand in, or every step on its list ticked.
-  function allDone(job) {
+  // Nothing left to do on the job's servers: what's left (decrypting a
+  // downloaded file) happens in your own downloads.
+  function serversDone(job) {
     if (job.canComplete) return true;
     const items = conditionItems(job);
-    return items.length > 0 && doneCount(job, items) === items.length;
+    return items.length > 0 && items.every((it) => it.local || state.checks[`${job.id}|${it.key}`]);
   }
   function tick(key) {
     if (state.checks[key]) return false;
@@ -715,7 +724,7 @@
         for (const it of conditionItems(job)) {
           const key = `${job.id}|${it.key}`;
           if (it.done && tick(key)) changed = true;
-          if (!it.text || !TAB_FOR[it.what]) continue;
+          if (!it.text || !TAB_FOR[it.what] || it.local) continue;
           const act = actionOf(it.kind);
           // Download and decrypt jobs may name another extension than the server's file.
           const anyExt = it.what === "file" && /download|decrypt/i.test(it.kind);
@@ -855,7 +864,7 @@
     // Servers your active jobs still need, and which jobs.
     const jobsOn = new Map();
     if (onMap) for (const j of Object.values(state.jobs)) {
-      if (j.status !== "TAKEN" || allDone(j)) continue;
+      if (j.status !== "TAKEN" || serversDone(j)) continue;
       for (const rs of j.relatedServers || []) {
         const key = rs.serverIp || net.find(rs)?.serverIp || rs.serverName;
         if (key) jobsOn.set(key, [...(jobsOn.get(key) || []), j.name || String(j.id)]);

@@ -10,6 +10,12 @@ and uses it as the release notes. Leave out headings that have nothing under the
 
 ## Unreleased
 
+### Improved
+
+- **Download and decrypt are two steps.** A job that asks you to download a file and decrypt it now lists
+  **Download** and **Decrypt** as separate steps, each ticked on its own. Once the file is downloaded, its server
+  loses its outline on the network map, since the rest happens in your downloads.
+
 ## 1.5.1 (2026-12-05)
 
 ### Fixed
