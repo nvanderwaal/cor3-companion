@@ -5,7 +5,8 @@
 // spare you can sell once you have enough. Expedition loot gets the same tag.
 // Uses the stash data the game sends when you open the inventory, and the loot
 // list it sends when you open an expedition's container (through the websocket
-// hook in shared/socket.js). Alt+I or the toolbar menu toggles it.
+// hook in shared/socket.js). Alt+I or the toolbar menu toggles it; its Drone parts
+// option hides the drone tags (price and rarity border stay).
 // Reads only; never sends anything.
 (() => {
   "use strict";
@@ -19,15 +20,27 @@
 
   // ---------- on/off ----------
   const STORE_KEY = "cor3-inventory-helper";
-  const state = load(STORE_KEY, { enabled: true });
+  const state = load(STORE_KEY, { enabled: true, drone: true });
   function clear() {
     for (const el of document.querySelectorAll(`.${PRICE_CLASS}, .${DRONE_CLASS}, .${SUM_CLASS}`)) el.remove();
     for (const el of document.querySelectorAll(`[${TOP_ATTR}]`)) { el.style.outline = ""; el.removeAttribute(TOP_ATTR); }
   }
+  // Each switch writes only its own field into the stored record, so another
+  // tab's change to the other switch isn't undone.
+  function remember(field, on) {
+    state[field] = on;
+    save(STORE_KEY, Object.assign(load(STORE_KEY, {}), { [field]: on }));
+  }
+  function clearDrone() {
+    for (const el of document.querySelectorAll(`.${DRONE_CLASS}`)) el.remove();
+  }
   window.__cor3.helper("inventory", () => state.enabled, (on) => {
-    state.enabled = on;
-    save(STORE_KEY, state);
+    remember("enabled", on);
     if (!on) clear(); else run();
+  });
+  window.__cor3.helper("drone", () => state.drone, (on) => {
+    remember("drone", on);
+    run();
   });
 
   // ---------- stash data ----------
@@ -128,20 +141,22 @@
     const sum = keep === q ? `This is ${n} of ${p.need}: keep it.`
       : keep > 0 ? `Keep ${keep} (up to ${n} of ${p.need}), the other ${q - keep} ${spareWord === "sell" ? "can be sold" : "are spare"}.`
       : spareWord === "sell" ? `You have all ${p.need}, so this one can be sold.` : `You already have all ${p.need}.`;
-    const title = `Drone: ${drone.detail(p)}\n${sum}\nA stage can also be paid with another option or credits.`;
+    const title = `Drone: ${drone.detail(p)}\n${sum}\nA stage can also be paid with another option or credits.\n` +
+      "Drone built? Switch off Drone parts under Inventory in the Helpers menu.";
     if (keep === q) return { text: `${n}/${p.need}`, color: GREEN, title };
     if (keep > 0) return { text: `${n}/${p.need} +${q - keep}`, color: "#ffc966", title };
     return { text: spareWord === "sell" ? "SELL" : "SPARE", color: GREY, title };
   }
 
   function annotate() {
+    if (!state.drone) clearDrone();
     // Tiles: the outermost element per stash item, and per loot item.
     const tiles = new Map(), lootTiles = new Map();
     for (const el of document.querySelectorAll("[data-component-name]")) {
       if (el.closest(`.${SUM_CLASS}`)) continue;
       const it = itemOf(el);
       const map = it ? tiles : lootTiles;
-      const x = it || lootOf(el);
+      const x = it || (state.drone && lootOf(el));
       if (!x) continue;
       const had = map.get(x);
       if (!had || el.contains(had)) map.set(x, el);
@@ -149,10 +164,10 @@
     // A stash tile can sit inside the loot window's tile only by accident; stash wins.
     for (const [x, el] of lootTiles) if ([...tiles.values()].some((t) => t === el || t.contains(el) || el.contains(t))) lootTiles.delete(x);
 
-    const have = haves();
+    const have = state.drone ? haves() : null;
     // Stash: the first copies (in stash order) up to the need are kept, the rest are spare.
     const left = new Map();
-    if (stash) for (const it of stash.items.values()) {
+    if (stash && state.drone) for (const it of stash.items.values()) {
       const el = tiles.get(it);
       const p = drone.part(it.name);
       if (!el) continue;
@@ -165,7 +180,7 @@
     // Loot: what's still needed after what the stash already holds, shared
     // over the loot tiles in the container's order.
     const lootLeft = new Map();
-    for (const it of loot) {
+    if (state.drone) for (const it of loot) {
       const el = lootTiles.get(it);
       if (!el) continue;
       const p = drone.part(it.name), k = drone.key(it.name);
